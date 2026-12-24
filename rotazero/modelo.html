@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>RotaZero · {{TITULO}}</title>
+<style>
+/* Carta náutica: papel claro, tinta azul-petróleo e magenta para perigo, como nas cartas de verdade. */
+:root{--papel:#f1f4ee;--agua:#dde9ea;--tinta:#12323d;--tenue:#5b7178;--linha:#b9cbcd;--perigo:#b4045f;--seguro:#1f7a54}
+*{box-sizing:border-box}
+body{margin:0;background:var(--papel);color:var(--tinta);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1440px;margin:0 auto;padding:28px 32px 56px}
+header{display:flex;flex-wrap:wrap;gap:16px 48px;align-items:flex-end;justify-content:space-between}
+h1{font:600 clamp(28px,3.6vw,46px)/1.08 Georgia,"Times New Roman",serif;margin:0;max-width:26ch;text-wrap:balance}
+h1 b{color:var(--perigo);font-variant-numeric:tabular-nums}
+h1.zero b{color:var(--seguro)}
+.sub{margin:10px 0 0;color:var(--tenue);max-width:62ch}
+.placar{display:flex;gap:32px}
+.placar div{border-left:2px solid var(--linha);padding-left:12px}
+.placar strong{display:block;font:600 30px/1.1 Georgia,serif;font-variant-numeric:tabular-nums}
+.placar span{color:var(--tenue);font-size:14px}
+.barra{height:10px;background:var(--linha);margin:22px 0 0;border-radius:5px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--perigo);transition:width .6s}
+.controles{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:18px 0 12px}
+button{font:inherit;font-weight:600;border:1.5px solid var(--tinta);background:none;color:var(--tinta);padding:8px 16px;border-radius:4px;cursor:pointer}
+button.forte{background:var(--tinta);color:var(--papel)}
+button:disabled{opacity:.35;cursor:default}
+button:focus-visible,input:focus-visible,li:focus-visible{outline:3px solid var(--perigo);outline-offset:2px}
+#fase{color:var(--tenue)}
+.mapa{background:var(--agua);border:1px solid var(--linha);border-radius:6px;overflow-x:auto}
+svg{display:block;min-width:980px;width:100%;height:auto}
+svg text{font:600 13px "Segoe UI",system-ui,sans-serif;fill:var(--tinta);paint-order:stroke;stroke:var(--agua);stroke-width:4px;stroke-linejoin:round}
+svg .rotulo{font-weight:400;font-size:12px;fill:var(--perigo)}
+.lig{fill:none;stroke:var(--perigo);stroke-width:2.2;transition:opacity .5s,stroke .5s}
+.lig.normal{stroke:#7f9aa1;stroke-width:1.6}
+.fora{opacity:.13}
+.lig.fechada{opacity:1;stroke:var(--seguro);stroke-dasharray:5 6}
+.no{transition:opacity .5s}.no .forma{fill:var(--papel);stroke:var(--tinta);stroke-width:2}
+.no.dominio .forma{fill:var(--tinta)}
+.destaque{stroke-width:5}
+.trava{fill:var(--seguro)}
+.duas{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:40px;margin-top:32px}
+h2{font:600 22px/1.2 Georgia,serif;margin:0 0 12px}
+ol{list-style:none;margin:0;padding:0}
+ol.plano li{display:grid;grid-template-columns:34px 1fr auto;gap:4px 12px;padding:12px 8px;border-top:1px solid var(--linha);cursor:pointer}
+ol.plano li:hover{background:var(--agua)}
+ol.plano .n{font:600 20px/1.3 Georgia,serif;color:var(--tenue)}
+ol.plano li.feito .n{color:var(--seguro)}ol.plano li.feito .t{text-decoration:line-through;text-decoration-color:var(--seguro)}
+ol.plano small{display:block;color:var(--tenue);font-size:14px}
+ol.plano .r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-size:14px}
+label{display:block;margin-bottom:6px}
+input{font:inherit;width:100%;padding:9px 12px;border:1.5px solid var(--tinta);border-radius:4px;background:#fff;color:var(--tinta)}
+#rota{margin-top:14px}#rota li{padding:7px 0 7px 18px;border-left:2px solid var(--perigo);position:relative;overflow-wrap:anywhere}
+#rota li::before{content:"";position:absolute;left:-6px;top:14px;width:10px;height:10px;border-radius:50%;background:var(--perigo)}
+#rota.ok li{border-color:var(--seguro)}#rota.ok li::before{background:var(--seguro)}
+.aviso{border-left:3px solid var(--perigo);padding:8px 14px;margin:16px 0}
+footer{margin-top:40px;color:var(--tenue);font-size:14px;max-width:80ch}
+@media(max-width:800px){main{padding:20px 16px}.duas{grid-template-columns:1fr}.placar{gap:18px;flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <div><h1 id="titulo"></h1><p class="sub" id="sub"></p></div>
+  <div class="placar" id="placar"></div>
+</header>
+<div class="barra"><i id="nivel"></i></div>
+<div id="avisos"></div>
+<div class="controles">
+  <button class="forte" id="avancar">Fechar próxima rota</button>
+  <button id="voltar">Desfazer</button>
+  <span id="fase" role="status"></span>
+</div>
+<div class="mapa"><svg id="mapa" role="img" aria-label="Mapa das rotas de ataque até o domínio"></svg></div>
+<div class="duas">
+  <section><h2>Plano de correção</h2><ol class="plano" id="plano"></ol></section>
+  <section><h2>De onde o ataque sai</h2>
+    <label for="conta">Se esta conta cair num phishing, por onde o invasor vai?</label>
+    <input id="conta" list="contas" autocomplete="off" spellcheck="false"><datalist id="contas"></datalist>
+    <ol id="rota"></ol></section>
+</div>
+<footer>O plano é um corte mínimo no grafo: com os dados coletados e os custos configurados, não existe conjunto mais barato que feche todas as rotas. Sessões mudam ao longo do dia, então repita a coleta. Este arquivo tem nomes de contas: trate como informação interna.</footer>
+</main>
+<script id="dados" type="application/json">{{DADOS}}</script>
+<script>
+const D=JSON.parse(document.getElementById('dados').textContent),$=i=>document.getElementById(i),NS='http://www.w3.org/2000/svg';
+const M=D.desenho,LX=1240/Math.max(1,M.colunas-1||1),LY=66,PX=90,PY=52;
+let etapa=0;
+const el=(t,a={},p)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p&&p.append(e);return e};
+const li=(...f)=>{const e=document.createElement('li');e.append(...f);return e};
+const sp=(c,t,tag='span')=>{const e=document.createElement(tag);e.className=c;e.textContent=t;return e};
+const pos=n=>[PX+M.nos[n].x*LX,PY+M.nos[n].y*LY];
+const curto=t=>t.length>24?t.slice(0,23)+'…':t;
+const NOMES={Sessao:'sessão aberta',AdminLocal:'admin local',Kerberoast:'Kerberoasting',ASREPRoast:'AS-REP roasting',DelegacaoIrrestrita:'delegação irrestrita',ForceChangePassword:'troca a senha',AddMember:'adiciona membro'};
+const NORMAIS=['MembroDe','ContaDoDominio','AdminPorFuncao','ControlaDominio'];
+
+function desenhar(){
+  const s=$('mapa');
+  if(M.grande){el('text',{x:24,y:36},s).textContent=`O mapa teria ${M.grande} pontos, demais para ler. Use o plano e a busca por conta.`;s.setAttribute('viewBox','0 0 1420 60');return}
+  s.setAttribute('viewBox',`0 0 1420 ${PY*2+M.linhas*LY}`);
+  const g1=el('g',{},s),g2=el('g',{},s);
+  for(const l of M.ligacoes){
+    const[a,b]=pos(l.de),[c,d]=pos(l.para),m=(a+c)/2;
+    l.p=el('path',{d:`M${a} ${b}C${m} ${b} ${m} ${d} ${c} ${d}`,class:'lig'+(NORMAIS.includes(l.tipo)?' normal':'')},g1);
+    const mx=m,my=(b+d)/2;
+    if(!NORMAIS.includes(l.tipo)){l.t=el('text',{x:mx,y:my-7,'text-anchor':'middle',class:'rotulo'},g2);l.t.textContent=NOMES[l.tipo]||l.tipo}
+    if(l.corte!==null){l.c=el('g',{transform:`translate(${mx} ${my+8})`},g2);el('circle',{r:11,class:'trava'},l.c);
+      const t=el('text',{y:4.5,'text-anchor':'middle',style:'fill:#fff;stroke:none'},l.c);t.textContent=l.corte+1}
+  }
+  for(const n in M.nos){const o=M.nos[n],[x,y]=pos(n),g=o.g=el('g',{class:'no '+o.tipo,transform:`translate(${x} ${y})`},g2);
+    if(o.tipo==='computador')el('rect',{x:-13,y:-10,width:26,height:20,rx:2,class:'forma'},g);
+    else if(o.tipo==='grupo')el('path',{d:'M-15 0L-8 -12L8 -12L15 0L8 12L-8 12Z',class:'forma'},g);
+    else if(o.tipo==='dominio')el('path',{d:'M0 -24L6 -6L24 0L6 6L0 24L-6 6L-24 0L-6 -6Z',class:'forma'},g);
+    else el('circle',{r:o.tipo==='contas'?15:10,class:'forma'},g);
+    el('title',{},g).textContent=o.nome;
+    el('text',{y:o.tipo==='dominio'?42:31,'text-anchor':'middle'},g).textContent=curto(o.nome)}
+}
+function pintar(){
+  const n=etapa?D.plano[etapa-1].expostos_depois:D.contas_expostas,total=D.contas_comuns,b=document.createElement('b');
+  b.textContent=n?`${n} de ${total}`:'Nenhuma';
+  $('titulo').replaceChildren(b,n?` contas comuns chegam a Domain Admin`:` conta comum chega a Domain Admin`);
+  $('titulo').className=n?'':'zero';
+  $('nivel').style.width=(total?100*n/total:0)+'%';
+  $('fase').textContent=etapa?`${etapa} de ${D.plano.length} correções aplicadas na simulação`:'Situação atual';
+  $('avancar').disabled=etapa>=D.plano.length;$('voltar').disabled=!etapa;
+  if(!M.grande){const vivos=new Set();
+    for(const l of M.ligacoes){const v=l.etapas.includes(etapa),f=l.corte!==null&&l.corte<etapa;
+      if(v){vivos.add(l.de);vivos.add(l.para)}
+      l.p.classList.toggle('fora',!v&&!f);l.p.classList.toggle('fechada',f);l.p.classList.remove('destaque');
+      l.t&&l.t.classList.toggle('fora',!v);if(l.c)l.c.style.display=f?'':'none'}
+    for(const k in M.nos)M.nos[k].g.classList.toggle('fora',!vivos.has(k)&&M.nos[k].tipo!=='dominio')}
+  [...$('plano').children].forEach((e,i)=>e.classList.toggle('feito',i<etapa));
+  rota();
+}
+function rota(){
+  const c=$('conta').value.trim(),r=$('rota');r.replaceChildren();r.className='';
+  if(!c)return;
+  if(!(c in D.ids)){r.append(li('Conta não encontrada entre as contas comuns.'));return}
+  const p=D.contas[c]&&D.contas[c][etapa];
+  if(!p){r.className='ok';r.append(li('Sem caminho até o domínio nesta etapa.'));return}
+  p.forEach(i=>r.append(li(D.textos[i])));
+}
+$('sub').textContent=`${D.dominio}. Cada linha é uma relação que o invasor aproveita para passar ao próximo ponto.`;
+for(const[v,t]of[[D.relacoes_de_risco,'relações de risco'],[D.sem_solucao?'–':D.plano.length,'correções fecham tudo']]){const d=document.createElement('div');d.append(sp('',v,'strong'),sp('',t));$('placar').append(d)}
+if(D.sem_solucao)$('avisos').append(sp('aviso','Existe rota que só usa relações estruturais do domínio: não há corte possível. Revise quem está nos grupos privilegiados e os dados de entrada.','p'));
+if(D.avisos.length)$('avisos').append(sp('aviso',D.avisos.slice(0,5).join(' · ')+(D.avisos.length>5?` · e mais ${D.avisos.length-5}`:''),'p'));
+D.plano.forEach((p,i)=>{const t=document.createElement('div');t.append(sp('t',p.correcao),sp('',`${p.risco}${p.mitre?' · '+p.mitre:''}`,'small'));
+  const e=li(sp('n',p.ordem),t,sp('r',`restam ${p.expostos_depois}`));e.tabIndex=0;
+  e.onclick=()=>{etapa=i+1;pintar()};e.onkeydown=k=>{if(k.key==='Enter')e.onclick()};$('plano').append(e)});
+Object.keys(D.ids).sort().forEach(c=>{const o=document.createElement('option');o.value=c;$('contas').append(o)});
+$('avancar').onclick=()=>{etapa++;pintar()};$('voltar').onclick=()=>{etapa--;pintar()};$('conta').oninput=rota;
+desenhar();pintar();
+</script>
+</body>
+</html>
